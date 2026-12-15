@@ -1,40 +1,24 @@
-# ORACLE-ULTRA LC79 — FULL
+# ORACLE-SERI ULTRA LC79 API
 
-## Đã đưa vào code các tầng trong công thức bạn cung cấp
-- Tầng 0: đọc `list`, `id`, `resultTruyenThong`, `dices`, `point`; sắp xếp id tăng dần.
-- Tầng 1: freq_T, entropy, Markov 1/2 Laplace, streak, run distribution, gap distribution.
-- Tầng 2: z-score tần suất và kiểm định chi-square Markov (p-value df=1).
-- Tầng 3: 5 mô hình dự báo T.
-- Tầng 4: EMA alpha=0.2, Brier error từng mô hình, trọng số nghịch đảo `1/(e+0.05)`.
-- Tầng 5: argmax, agree, confidence và bốn mức.
-- Tầng 6: lưu EMA/loss streak/regime score trong SQLite; mỗi phiên được settle đúng một lần.
-- Tầng 7: Deep Analyze trả đủ cảnh báo random-like, regime shift, loss streak.
-- Tầng 8: cửa sổ 200 dự đoán đã settle; WARMUP/NORMAL/CAUTIOUS/DEFENSIVE và stake factor.
+`oracle.js` giữ nguyên nội dung mã thuật toán người dùng cung cấp; chỉ dòng tiêu đề văn bản đầu file được chuyển thành comment để Node.js nạp được. `server.js` chỉ kết nối API lịch sử, chuẩn hóa dữ liệu đầu vào theo đúng cấu trúc `id`, `Ket_qua`, `Xuc_xac_1/2/3`, `Tong` mà thuật toán gốc sử dụng, sau đó gọi `getPrediction()` và định dạng JSON.
 
-## Cách chạy
-```bash
-pip install -r requirements.txt
-python app.py
-```
-Hoặc Render:
-- Build: `pip install -r requirements.txt`
-- Start: `gunicorn app:app`
+## Render
+- Runtime: Node
+- Build command: `npm install`
+- Start command: `npm start`
+- Node: 18+
+
+Environment:
+- `LC79_HISTORY_URL=https://api-lich-su-lc79.onrender.com/v1/txmd5/lite-sessions`
+- `DEFAULT_TYPE=md5` (hoặc `hu`)
+- `API_LIMIT=300`
+- `STATE_FILE=/var/data/oracle-state.json` (nên gắn Persistent Disk để lưu quá trình học)
 
 ## Endpoints
-- `/health`
-- `/predict`
-- `/history?limit=30`
-- `/stats`
+- `/predict` — JSON dự đoán phiên kế tiếp.
+- `/predict?type=hu` — chạy nhánh Hũ của thuật toán gốc.
+- `/history?limit=30` — lịch sử đã chuẩn hóa.
+- `/stats` — thống kê học và phiên đang chờ kết quả.
+- `/health` — kiểm tra trạng thái.
 
-## Tự động theo phiên mới
-Mặc định `/predict` kiểm tra API, settle dự đoán phiên cũ và tạo dự đoán phiên kế tiếp khi endpoint được gọi.
-Muốn chạy poll nền mỗi 15 giây, đặt biến môi trường `POLL_SECONDS=15`.
-SQLite phải nằm trên ổ đĩa persistent nếu deploy Render; nếu dùng ephemeral disk thì database có thể mất khi deploy/restart. Trên Render, gắn Persistent Disk và đặt `ORACLE_DB` vào mount path, ví dụ `/var/data/oracle_ultra.sqlite3`.
-
-## Hai công thức được triển khai nguyên văn
-`p_streak`: nếu streak hiện tại là T thì `1 - P(run >= L+1 | T)`, nếu là X thì `P(run >= L+1 | X)`.
-`p_gap`: xét phe kia; nếu phe kia là T thì `1 - P(gap >= gap_hiện_tại | T)`, nếu là X thì `P(gap >= gap_hiện_tại | X)`.
-
-Các xác suất run/gap dùng Laplace smoothing khi cần để tránh chia 0. Những phần công thức gốc chưa định nghĩa cách đo EMA error được triển khai bằng Brier squared error trên xác suất của từng mô hình, cập nhật khi kết quả phiên thực tế xuất hiện. Chi-square Markov dùng bảng chuyển tiếp 2x2 và p-value xấp xỉ chi-square với 1 bậc tự do.
-
-Lưu ý: `stake_factor` là đầu ra điều khiển theo quy tắc người dùng mô tả, không phải lời khuyên đặt cược. Thống kê lịch sử không thể bảo đảm dự đoán kết quả ngẫu nhiên hoặc win-rate 65%.
+Lịch sử được sắp xếp mới nhất trước vì mã gốc đọc `data[0]` là phiên mới nhất. Khi phiên dự đoán xuất hiện trong dữ liệu lịch sử, server gọi `reportResult()` của thuật toán gốc để cập nhật học. Confidence giữ nguyên giá trị do thuật toán gốc trả về, không được xem là xác suất thắng đã hiệu chuẩn.
