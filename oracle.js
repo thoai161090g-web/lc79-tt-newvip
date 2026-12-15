@@ -82,8 +82,14 @@ const DICE_TABLE = {
 
 // ==================== TIỆN ÍCH ====================
 function isBlockedHour() {
-  const h = new Date().getHours();
-  return h >= CONFIG.BLOCK_HOURS[0] && h < CONFIG.BLOCK_HOURS[1];
+  // Dùng giờ Việt Nam thay vì timezone UTC mặc định của Render.
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date());
+  const hour = Number(parts.find(part => part.type === 'hour')?.value);
+  return hour >= CONFIG.BLOCK_HOURS[0] && hour < CONFIG.BLOCK_HOURS[1];
 }
 
 function initializePatternStats(type) {
